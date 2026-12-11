@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RNS Томск — Карта сети Reticulum</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0d1117;
+      color: #e6edf3;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      background: #161b22;
+      border-bottom: 1px solid #30363d;
+      padding: 12px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 1000;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .dot {
+      width: 11px; height: 11px; border-radius: 50%;
+      background: #2ea043; box-shadow: 0 0 10px #2ea043;
+    }
+    h1 { font-size: 17px; font-weight: 700; letter-spacing: 0.3px; }
+    .sub { font-size: 12px; color: #8b949e; }
+    .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    button {
+      background: #21262d;
+      color: #c9d1d9;
+      border: 1px solid #30363d;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    button:hover { background: #30363d; color: #fff; }
+    button.active { background: #1f6feb; border-color: #388bfd; color: #fff; }
+    .main {
+      flex: 1;
+      display: flex;
+      position: relative;
+      overflow: hidden;
+    }
+    #map { flex: 1; height: 100%; background: #0d1117; }
+    aside {
+      width: 340px;
+      background: #161b22;
+      border-left: 1px solid #30363d;
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      z-index: 900;
+    }
+    .card {
+      background: #0d1117;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .card h2 {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #8b949e;
+      margin-bottom: 8px;
+    }
+    .node-item {
+      padding: 9px;
+      border-radius: 6px;
+      background: #161b22;
+      border: 1px solid #21262d;
+      margin-bottom: 8px;
+      cursor: pointer;
+    }
+    .node-item:hover { border-color: #388bfd; }
+    .node-title { font-weight: 600; font-size: 14px; color: #58a6ff; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .badge {
+      font-size: 11px; padding: 1px 6px; border-radius: 10px;
+      background: rgba(46, 160, 67, 0.2); color: #3fb950; border: 1px solid rgba(46, 160, 67, 0.4);
+    }
+    .badge.hub {
+      background: rgba(163, 113, 247, 0.15); color: #bc8cff; border-color: rgba(163, 113, 247, 0.4);
+    }
+    .node-meta { font-size: 12px; color: #8b949e; margin-top: 4px; line-height: 1.45; }
+    .param-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      font-size: 12px;
+    }
+    .param {
+      background: #161b22;
+      padding: 6px 8px;
+      border-radius: 5px;
+      border: 1px solid #21262d;
+    }
+    .param span { display: block; color: #8b949e; font-size: 11px; }
+    .param strong { color: #e6edf3; font-size: 13px; }
+    code {
+      display: block;
+      background: #161b22;
+      border: 1px solid #21262d;
+      padding: 8px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      color: #79c0ff;
+      white-space: pre-wrap;
+      margin-top: 6px;
+      user-select: all;
+    }
+    .status-line { font-size: 11px; color: #8b949e; text-align: center; }
+    .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+      background: #161b22; color: #e6edf3; border: 1px solid #30363d;
+    }
+    @media (max-width: 820px) {
+      .main { flex-direction: column; }
+      aside { width: 100%; height: 44%; border-left: none; border-top: 1px solid #30363d; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="dot"></div>
+      <div>
+        <h1>RNS Томск — Карта сети Reticulum</h1>
+        <div class="sub">Локальный радиоэфир LoRa 869.0125 МГц и узлы Томска</div>
+      </div>
+    </div>
+    <div class="controls">
+      <button id="btn-theme" onclick="toggleTheme()">Светлая карта</button>
+      <button id="btn-zones" class="active" onclick="toggleZones()">Зоны покрытия</button>
+      <button onclick="centerTomsk()">Центр Томска</button>
+    </div>
+  </header>
+
+  <div class="main">
+    <div id="map"></div>
+    <aside>
+      <div class="card">
+        <h2>Активные узлы Томска (<span id="node-count">2</span>)</h2>
+        <div id="nodes-list"></div>
+      </div>
+
+      <div class="card">
+        <h2>Радиопараметры эфира Томска</h2>
+        <div class="param-grid">
+          <div class="param"><span>Частота</span><strong>869.0125 МГц</strong></div>
+          <div class="param"><span>Полоса (BW)</span><strong>125 кГц</strong></div>
+          <div class="param"><span>Spreading Factor</span><strong>SF 9</strong></div>
+          <div class="param"><span>Coding Rate</span><strong>CR 7 (4/7)</strong></div>
+        </div>
+        <code>[[RNode_Tomsk]]
+  type = RNodeInterface
+  enabled = True
+  frequency = 869012500
+  bandwidth = 125000
+  txpower = 22
+  spreadingfactor = 9
+  codingrate = 7</code>
+      </div>
+
+      <div class="card">
+        <h2>Как попасть на эту карту</h2>
+        <div class="node-meta">
+          Добавьте в свой <b>config</b> параметры <code>discoverable = yes</code> и координаты Томска — узел подтянется автоматически через RMAP / RNS.
+        </div>
+      </div>
+
+      <div class="status-line" id="sync-status">Обновление данных RMAP...</div>
+    </aside>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const map = L.map('map').setView([56.5015, 85.0245], 12);
+
+    const darkBase = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+      attribution: '&copy; Esri | RNS Томск',
+      maxZoom: 16
+    });
+    const darkLabels = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 16,
+      pane: 'overlayPane'
+    });
+    const darkGroup = L.layerGroup([darkBase, darkLabels]);
+
+    const lightTiles = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+      attribution: '&copy; Esri &copy; OpenStreetMap | RNS Томск',
+      maxZoom: 19
+    });
+
+    let isDark = true;
+    let showZones = true;
+    darkGroup.addTo(map);
+
+    const baseNodes = [
+      {
+        id: 'ra9h-tomsk',
+        name: 'RA9H_Tomsk_LoRa_869.0125',
+        type: 'LoRa Шлюз • RNode',
+        badge: 'LoRa 869.0125',
+        badgeClass: '',
+        lat: 56.521120,
+        lon: 85.068050,
+        radius: 3500,
+        color: '#2ea043',
+        desc: 'Радиошлюз Reticulum (Heltec V3)<br>Частота: <b>869.0125 МГц</b>, BW 125 кГц, SF9, CR7, 22 dBm<br>Режим: Transport / Gateway'
+      },
+      {
+        id: 'tomsk-i2p',
+        name: 'Томск I2P',
+        type: 'Транспортный узел • Центр',
+        badge: 'RNS / I2P',
+        badgeClass: 'hub',
+        lat: 56.482050,
+        lon: 84.981300,
+        radius: 2500,
+        color: '#a371f7',
+        desc: 'Узел сети Reticulum в центре Томска<br>Район: пересечение ул. Сибирской и пр. Комсомольского'
+      }
+    ];
+
+    const markersLayer = L.layerGroup().addTo(map);
+    const zonesLayer = L.layerGroup().addTo(map);
+
+    function renderNodes(nodes) {
+      markersLayer.clearLayers();
+      zonesLayer.clearLayers();
+      const listEl = document.getElementById('nodes-list');
+      listEl.innerHTML = '';
+      document.getElementById('node-count').textContent = nodes.length;
+
+      nodes.forEach(node => {
+        const icon = L.divIcon({
+          className: '',
+          html: `<div style="width:14px;height:14px;border-radius:50%;background:${node.color};border:2px solid #fff;box-shadow:0 0 10px ${node.color};"></div>`,
+          iconSize: [14, 14],
+          iconAnchor: [7, 7]
+        });
+
+        const marker = L.marker([node.lat, node.lon], { icon })
+          .bindPopup(`<b>${node.name}</b><br><span style="color:#8b949e">${node.type}</span><hr style="border-color:#30363d;margin:6px 0">${node.desc}`);
+        markersLayer.addLayer(marker);
+
+        if (node.radius) {
+          const circle = L.circle([node.lat, node.lon], {
+            radius: node.radius,
+            color: node.color,
+            fillColor: node.color,
+            fillOpacity: 0.12,
+            weight: 1.5
+          });
+          zonesLayer.addLayer(circle);
+        }
+
+        const item = document.createElement('div');
+        item.className = 'node-item';
+        item.innerHTML = `
+          <div class="node-title">${node.name} <span class="badge ${node.badgeClass}">${node.badge}</span></div>
+          <div class="node-meta">${node.type}<br>Координаты: ${node.lat.toFixed(5)}, ${node.lon.toFixed(5)}</div>
+        `;
+        item.onclick = () => {
+          map.setView([node.lat, node.lon], 15);
+          marker.openPopup();
+        };
+        listEl.appendChild(item);
+      });
+    }
+
+    async function loadRmapTomsk() {
+      const statusEl = document.getElementById('sync-status');
+      try {
+        const res = await fetch('https://rmap.world/api/v1/interfaces', { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const items = Array.isArray(data) ? data : (data.interfaces || Object.values(data));
+        const merged = [...baseNodes];
+
+        items.forEach(item => {
+          const lat = parseFloat(item.latitude ?? item.lat);
+          const lon = parseFloat(item.longitude ?? item.lon);
+          if (!lat || !lon) return;
+          if (lat >= 56.30 && lat <= 56.70 && lon >= 84.70 && lon <= 85.35) {
+            const name = item.name || item.discovery_name || 'RNS Tomsk Node';
+            const exists = merged.some(n =>
+              n.name.toLowerCase() === name.toLowerCase() ||
+              (Math.abs(n.lat - lat) < 0.002 && Math.abs(n.lon - lon) < 0.002)
+            );
+            if (!exists) {
+              merged.push({
+                id: 'rmap-' + Math.random().toString(36).slice(2, 7),
+                name: name,
+                type: item.type || 'Узел из RMAP',
+                badge: 'RMAP Live',
+                badgeClass: '',
+                lat: lat,
+                lon: lon,
+                radius: 2500,
+                color: '#3fb950',
+                desc: `Обнаружено через RMAP<br>Тип: ${item.type || 'Reticulum Interface'}`
+              });
+            }
+          }
+        });
+
+        renderNodes(merged);
+        statusEl.textContent = 'Синхронизировано с RMAP • ' + new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+      } catch (e) {
+        renderNodes(baseNodes);
+        statusEl.textContent = 'Локальная база Томска (2 узла)';
+      }
+    }
+
+    function toggleTheme() {
+      const btn = document.getElementById('btn-theme');
+      if (isDark) {
+        map.removeLayer(darkGroup);
+        lightTiles.addTo(map);
+        btn.textContent = 'Тёмная карта';
+      } else {
+        map.removeLayer(lightTiles);
+        darkGroup.addTo(map);
+        btn.textContent = 'Светлая карта';
+      }
+      isDark = !isDark;
+    }
+
+    function toggleZones() {
+      const btn = document.getElementById('btn-zones');
+      if (showZones) {
+        map.removeLayer(zonesLayer);
+        btn.classList.remove('active');
+      } else {
+        zonesLayer.addTo(map);
+        btn.classList.add('active');
+      }
+      showZones = !showZones;
+    }
+
+    function centerTomsk() {
+      map.setView([56.5015, 85.0245], 12);
+    }
+
+    renderNodes(baseNodes);
+    loadRmapTomsk();
+    setInterval(loadRmapTomsk, 600000);
+  </script>
+</body>
+</html>
