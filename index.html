@@ -174,15 +174,24 @@
   codingrate = 7</code>
       </div>
 
-      <div class="card">
+            <div class="card">
         <h2>Как попасть на эту карту</h2>
-              <div class="card">
-        <h2>Связь в сети Reticulum</h2>
         <div class="node-meta">
-          Проверка связи в эфире Томска (869.0125 МГц) и добавление новых узлов на карту: (LXMF):
+          <b>1. Где найти файл:</b> публикация узла работает в настольных клиентах (<b>MeshChat</b>, <b>NomadNet</b>). Откройте файл настроек Reticulum:<br>
+          • Windows: <code>C:\Users\Имя_пользователя\.reticulum\config</code>
+          • Linux: <code>~/.reticulum/config</code>
+          <br><b>2. Включите транспорт:</b> в самом начале файла в разделе <b>[reticulum]</b> поставьте <code>enable_transport = True</code>
+          <br><b>3. Добавьте координаты:</b> внутрь секции вашего радиошлюза <b>[[RNode_Tomsk]]</b> (при <code>enabled = True</code>) допишите:
         </div>
-        <code>15b9f0381ee2a26dab63206953c59088</code>
+        <code>  discoverable = yes
+  discovery_name = Ваш_Позывной_Tomsk
+  latitude = 56.xxxxxx
+  longitude = 85.xxxxxx</code>
+        <div class="node-meta" style="margin-top: 6px;">
+          После перезапуска программы данные уйдут в сеть через подключённый хаб (например, <b>RMAP Hub</b>), и точка появится здесь автоматически.
+        </div>
       </div>
+
 
         <div class="node-meta">
           Добавьте в свой <b>config</b> параметры <code>discoverable = yes</code> и координаты Томска — узел подтянется автоматически через RMAP / RNS.
